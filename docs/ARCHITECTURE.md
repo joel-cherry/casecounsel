@@ -616,12 +616,12 @@ At startup the app checks that `EMBEDDING_MODEL` and `EMBEDDING_DIM` match `inde
 |---|---|---|
 | Query understanding | ≤ 1.5 s | **measured 1–14 s on the free tier**; capped at 15 s, then the basic plan is used (D-035) |
 | Embed query + hybrid SQL | ≤ 0.3 s | measured ~0.2 s |
-| Rerank 40 pairs (CPU) | **≤ 3 s** (measured 2.3–3.3 s, D-032) | int8 ONNX reranker (milestone 7); trimming to 25 candidates loses ~15% of good picks |
+| Rerank 40 pairs (CPU) | **≤ 3 s** (measured 2.3–3.3 s, D-032; 2.4 s median in the milestone 6 eval) | thread count and int8 tried in milestone 7: no worthwhile gain (D-042); 25 candidates saves 1.5 s but loses 5 points of recall (D-041) |
 | Generation | ≤ 6 s | **measured 4–10 s** with gemini-3-flash-preview; a busy model falls through to the next in the chain |
 | Verify + assemble | ≤ 0.1 s | measured < 0.01 s |
-| **Total** | **≤ 10.9 s** | **measured ~25 s through the API on the free tier (2026-11-24)**; a paid key is the main lever (D-035) |
+| **Total** | **≤ 10.9 s** | **measured ~25 s through the API on the free tier (2026-11-24); full eval 2026-11-26: median 17.8 s, p95 64 s** (understanding 5.5 s and generation 9.3 s median). A paid key is the main lever (D-035). **NFR-1 is not met on the free tier.** |
 
-Generation is the biggest risk. The answer is verified as a whole before it's shown, so v1 does **not** stream tokens. The UI shows stage progress instead ("Understanding… Searching… Reading 8 passages… Checking citations…"). If p95 is over budget after tuning, the fallback plan is to stream verified sections one at a time. Every stage's timing is logged, so we'll know which one to fix.
+Generation is the biggest risk. The answer is verified as a whole before it's shown, so v1 does **not** stream tokens. The UI shows stage progress instead ("Understanding… Searching… Reading 8 passages… Checking citations…"), streamed by `POST /query/stream` as each stage really starts (milestone 7). If p95 is over budget after tuning, the fallback plan is to stream verified sections one at a time. Every stage's timing is logged, so we'll know which one to fix.
 
 ## 11. Evaluation (`python -m eval.run`)
 
@@ -653,11 +653,10 @@ The output is a printed table plus an `eval_runs` row, so runs can be compared a
 
 **As built (milestone 6):**
 - **Files:** `eval/draft.py` (draft questions + pooled "also relevant" labels), `eval/metrics.py` (pure functions, unit-tested), `eval/judge.py` (claim–paragraph pairs, one judge call per answer), `eval/run.py` (CLI and the run itself), `api/routes/eval.py` (`POST /eval/run`, `GET /eval/runs[/{id}]`), `frontend/components/EvalPanel.tsx` (/admin → Evaluation).
-- **The golden set** has 64 questions: 50 drafted (9 SC), 2 hand-written answerable, 12 unanswerable. How it was built and its biases: D-040.
+- **The golden set** has 67 questions: 50 drafted (9 SC), 5 hand-written answerable, 12 unanswerable. How it was built and its biases: D-040.
 - **Two modes:** `--mode retrieval` (plans + search only: ~5 min, ≤ 64 small LLM calls) and `--mode full` (the real `run_pipeline`, the same code `/query` uses, plus the judge). `--plan basic` skips LLM understanding in both, for a run that doesn't depend on the query model.
 - **Recorded per run:** a config snapshot (models, thresholds, retrieval settings, golden-file hash), per-question results saved after every question (so /admin shows progress, and a crash keeps what was done), metrics, slices (court, drafted vs. manual), latency, and a threshold sweep. Full runs also write `data/eval/spotcheck_<run>.csv`. Runs interrupted by a restart are marked failed at start-up.
-- **Results** (2026-11-25, D-041): after rerank recall@10 **0.965**, MRR **0.836** (before rerank 0.840 / 0.620); SC 1.00 / 0.93, HC 0.96 / 0.83; fallback accuracy 1.00; answer rate 0.77 at the calibrated threshold. Retrieval settings were swept and left unchanged.
-- **Still to measure:** the LLM-plan configuration and full-mode faithfulness on the whole set. The free tier's daily quota ran out first; one answer that did complete had 6 sources and 0 hallucinated citations.
+- **Results** (D-041): with LLM query plans, after rerank recall@10 **0.933**, MRR **0.782** (55 answerable questions; basic plans 0.965 / 0.836). Full pipeline: 18 of 19 answerable questions answered, **all 12 unanswerable declined**, **0 of 87 shown sources failed the post-verify re-check** (NFR-2), and the judge rated 73% of 225 claim–paragraph pairs supported (93% supported or partial). The confidence threshold was calibrated to 0.10; with LLM plans the gate is a coarse first filter and the answer model's `answerable=false` does most of the declining.
 
 ## 12. Logging, errors, security
 

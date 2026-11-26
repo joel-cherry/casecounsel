@@ -83,6 +83,8 @@ Rules:
   short act names like "Cr.P.C."), space-separated. No AND/OR, no quotes.
 - standalone_question: if earlier conversation is given, rewrite the new question so it makes sense alone.
 - suggested_filters: only if the user explicitly mentions a court or a time period; otherwise leave empty.
+- Keep the facts as the user gave them, including any country, state or city they name. Never replace
+  a place outside India with India: a question about another country stays about that country.
 - Do not answer the question or give advice. Only plan the search."""
 
 

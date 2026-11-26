@@ -42,10 +42,10 @@ To use Claude instead of Gemini: `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=..
    - **Relevant precedents:** each judgment with its court, year and outcome, and how it was decided.
    - **Analysis** and **Next steps**, every sentence with `[n]` citation chips.
 2. **Check a citation.** Hover a `[n]` chip to see the exact words quoted from the judgment. Click it: the judgment opens in a new tab, scrolled to that paragraph and highlighted. Paragraphs marked *noise* (garbled PDF text) are greyed out.
-3. **Ask a follow-up** in the same box: *"What if I pay the amount before the hearing?"* It's understood in the context of the first question ("How I read your question" shows the rewritten version), and runs a fresh search.
+3. **Ask a follow-up** in the same box: *"What if I pay the amount before the hearing?"* It's understood in the context of the first question ("How I read your question" shows the rewritten version) and runs a fresh search. If no judgment addresses the new point, you'll get "I couldn't find strong precedent" for it, which is the correct reply.
 4. **Refresh the page.** The conversation comes back (it's stored server-side; its ID is in the URL). Click **New conversation**: the old one is listed under *Recent conversations*.
 5. **Ask something the judgments can't answer:** *"Is it legal to fly a drone over my neighbour's house in Texas?"* You get *"I couldn't find strong precedent…"* and a few possibly related judgments, instead of an invented answer.
-6. **Filter.** In the sidebar, choose *Supreme Court of India* and a year range, then ask *"I was dismissed from government service without any departmental inquiry."* Only matching judgments are searched. If the answer suggests a filter (e.g. you mentioned a court), one click applies it.
+6. **Filter.** In the sidebar, tick *Supreme Court of India*, then ask *"I was dismissed from government service without any departmental inquiry."* Only the 100 Supreme Court judgments are searched. If none fits well, the reply lists the closest Supreme Court cases and says the filters were on; clear them (**Clear all**) and ask again to search every court. If your question names a court or a period, an "Apply as filter" button appears; filters are never applied without your click.
 7. **Admin.** Open http://localhost:3000/admin and enter the `ADMIN_TOKEN` from `.env`.
    - **Upload** a judgment PDF or TXT. The LLM reads its title, court, date and outcome (marked "read by an AI model"); you can watch it go queued → running → done, and it's searchable at once. Uploading the same file again is skipped.
    - **Browse or delete** judgments.
@@ -106,7 +106,20 @@ docker compose exec api python -m eval.run --limit 20           # + answers and 
 docker compose exec api python -m eval.run --show <run id>      # print a saved run again
 ```
 
-RESULTS_PLACEHOLDER
+**Latest results** (2026-11-26; details and caveats in D-040 and D-041):
+
+| What | Result |
+|---|---|
+| Right judgment in the top 10 (recall@10, 55 answerable questions) | **0.93** (Supreme Court 1.00, High Court 0.91, hand-written questions 1.00) |
+| MRR (how high the first right judgment ranks) | 0.78 |
+| Answerable questions answered (full pipeline, 19 questions) | 18 of 19 |
+| Unanswerable questions declined (full pipeline) | **12 of 12** |
+| Shown citations whose quote isn't in the cited paragraph | **0 of 87** (the requirement is 0) |
+| Claim–paragraph pairs an LLM judge rated supported / supported or partial | 73% / 93% (225 pairs) |
+
+Each run is saved and compared with the previous one; full runs also write a CSV sample of the judge's verdicts (`data/eval/spotcheck_<run>.csv`) to check by hand. The same runs start from **/admin → Evaluation**. A full run of all 67 questions makes ~200 AI requests, more than the free tier comfortably allows in a day: use `--limit` / `--ids`, or a paid key.
+
+To build a fresh golden set from your own corpus: `python -m eval.draft` writes `eval/golden_draft.jsonl` for you to review.
 
 ## Configuration
 
@@ -118,7 +131,6 @@ Everything is set in `.env` (the full list with comments is in `.env.example`). 
 | `LLM_QUERY_MODEL`, `LLM_ANSWER_MODEL`, `LLM_JUDGE_MODEL`, `LLM_METADATA_MODEL` | Gemini Flash models | Comma-separated lists, tried in order when a model is busy (D-035) |
 | `LOW_CONFIDENCE_THRESHOLD` | `0.10` | Below this best rerank score, no answer is attempted (calibrated in D-041) |
 | `RERANK_CANDIDATES`, `RERANK_TOP_N`, `MAX_CHUNKS_PER_CASE` | 40, 8, 3 | How many passages are reranked, and how many the LLM reads |
-| `RERANKER_QUANTIZE` | `true` | int8 reranker: about 2× faster on CPU, same results (D-042) |
 | `EMBEDDING_THREADS` | `0` (PyTorch default) | Fewer threads is often faster on laptops with efficiency cores (D-029) |
 | `ADMIN_TOKEN` | (empty) | Needed for /admin, uploads, deletes and eval runs |
 
@@ -136,11 +148,22 @@ Everything is set in `.env` (the full list with comments is in `.env.example`). 
 
 ### The free Gemini tier
 
-Models are often overloaded (HTTP 503) and each has a daily request limit (HTTP 429). CaseCounsel tries the next model in each list and falls back to a plain keyword search plan if query understanding is unavailable, so it degrades rather than fails, but answers get slower and weaker. On the free tier, Google may use your prompts to improve its products. Use a billing-enabled key for anything beyond personal testing.
+Models are often overloaded (HTTP 503) and each has a daily request limit (HTTP 429). CaseCounsel tries the next model in each list and falls back to a plain keyword search plan if query understanding is unavailable, so it degrades rather than fails, but answers get slower and weaker. In particular, when the first answer model is out of quota, a lighter one answers. It is more cautious and less consistent: the same question can get a full answer once and "I couldn't find strong precedent" the next time. That is the safe failure, never an unverified answer. On the free tier, Google may use your prompts to improve its products. Use a billing-enabled key for anything beyond personal testing.
 
 ### Latency
 
-LATENCY_PLACEHOLDER
+Measured over the full evaluation (2026-11-26, free Gemini tier, laptop CPU), median per stage:
+
+| Stage | Median | Where the time goes |
+|---|---|---|
+| Understand the question | 5.5 s | one LLM call (free-tier queueing); capped at 15 s per model, then a plain keyword plan is used |
+| Embed + hybrid search | 0.15 s | local model + one SQL query |
+| Rerank 40 passages | 2.4 s | local cross-encoder on CPU (thread count and int8 tried; no worthwhile gain, D-042) |
+| Write the answer | 9.3 s | one LLM call; the slowest 5% took ~55 s while the free tier was overloaded |
+| Verify citations | < 0.01 s | plain code |
+| **Total** | **~18 s** (slowest 5%: ~60 s) | target was 10 s (NFR-1): met only with a faster, paid LLM tier |
+
+Over 80% of the wait is the LLM provider, so the web app shows each stage as it happens instead of a blank spinner. A billing-enabled key is the main lever.
 
 ## Development
 
