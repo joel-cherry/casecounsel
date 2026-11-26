@@ -1,0 +1,33 @@
+# Python dependencies for the api container.
+# PyTorch is installed separately in the Dockerfile (CPU-only build, much smaller).
+
+# --- Web (milestone 1) ---
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+python-multipart>=0.0.18,<1   # file uploads (POST /ingest, milestone 5)
+
+# --- Config ---
+pydantic-settings>=2.4,<3
+
+# --- Database ---
+sqlalchemy>=2.0.30,<3
+psycopg[binary]>=3.2,<4
+pgvector>=0.3.2,<1
+alembic>=1.13,<2
+
+# --- Ingestion (milestone 2) ---
+pyarrow>=17,<30              # read the dataset's Parquet files
+pandas>=2.2,<4               # convenient table handling in select_hf
+huggingface_hub>=0.25,<2     # stream files from Hugging Face without downloading everything
+pymupdf>=1.24,<2             # text from uploaded PDFs
+pytesseract>=0.3.10,<1       # OCR for scanned PDF pages (needs the tesseract-ocr system package)
+sentence-transformers>=3.0,<6  # local embedding model (bge-base-en-v1.5)
+
+# --- LLM + answers (milestone 4) ---
+google-genai>=1.70,<2        # Gemini (LLM_PROVIDER=gemini, the default)
+anthropic>=2.10,<3           # Claude (LLM_PROVIDER=anthropic)
+rapidfuzz>=3.9,<4            # fuzzy quote matching in the citation verifier
+
+# --- Tests ---
+pytest>=8,<9
+httpx2>=2.16,<3   # used by FastAPI's TestClient

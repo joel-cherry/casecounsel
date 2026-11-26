@@ -1,0 +1,33 @@
+# Secrets
+.env
+
+# Data (judgments and subsets are large / re-creatable)
+data/raw/*
+data/uploads/*
+data/eval/
+data/dev/
+!data/raw/.gitkeep
+!data/uploads/.gitkeep
+*.parquet
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

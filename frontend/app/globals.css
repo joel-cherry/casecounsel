@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/*
+  Colours are CSS variables, so one class (e.g. bg-surface) works in light and dark mode.
+  Change a colour here and it changes everywhere.
+*/
+:root {
+  --page: #f6f5f1;
+  --surface: #ffffff;
+  --subtle: #efede7;
+  --line: #dedad0;
+  --ink: #1d1c19;
+  --muted: #69655b;
+  --accent: #1f4e79;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3ecf5;
+  --mark: #fff1bf;
+  --mark-line: #d9a520;
+  --warn-soft: #fbf0dc;
+  --warn-ink: #7a4c06;
+  --bad-soft: #fbe5e2;
+  --bad-ink: #9b2c1f;
+  --good-soft: #e1f1e4;
+  --good-ink: #1f6331;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #151513;
+    --surface: #1e1e1b;
+    --subtle: #272723;
+    --line: #3a3934;
+    --ink: #ecebe6;
+    --muted: #a5a296;
+    --accent: #8fb8e0;
+    --accent-ink: #10202f;
+    --accent-soft: #1f2e3c;
+    --mark: #4a3d12;
+    --mark-line: #d9a520;
+    --warn-soft: #3b2e14;
+    --warn-ink: #f0c879;
+    --bad-soft: #3e1f1b;
+    --bad-ink: #f3a196;
+    --good-soft: #1b3322;
+    --good-ink: #8fd3a0;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-mark: var(--mark);
+  --color-mark-line: var(--mark-line);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-ink: var(--warn-ink);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-ink: var(--bad-ink);
+  --color-good-soft: var(--good-soft);
+  --color-good-ink: var(--good-ink);
+  /* Judgment text reads better in a serif face. */
+  --font-reading: Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+/* Paragraph the user arrived at from a citation. */
+.para-highlight {
+  background: var(--mark);
+  box-shadow: inset 3px 0 0 var(--mark-line);
+}
+
+/* Keep anchored paragraphs clear of the sticky header when scrolled to. */
+[id^="para-"] {
+  scroll-margin-top: 6rem;
+}
